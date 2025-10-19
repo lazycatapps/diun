@@ -1,0 +1,175 @@
+# app 的唯一 id,上架到商店需要保证不要冲突,尽量使用开发者自己的域名作为后缀.
+package: cloud.lazycat.app.liu.diun
+# app 的版本
+version: 4.30.0
+
+name: diun
+keywords: diun,docker,notifier,watch
+description: Docker Image Update Notifier 服务
+
+# 软件名称,会显示在启动器之类的地方
+locales:
+  zh:
+    name: diun 镜像更新通知
+    description: |
+      ## 应用简介
+
+      diun（Docker Image Update Notifier）是一款容器镜像更新监控服务，可在 Cron 定时调度下扫描多种镜像仓库，并以模版化通知展示更新详情。应用基于 https://crazymax.dev/diun/ 提供的能力，支持 Docker、本地文件、SWARM 等多种 Provider，适合与懒猫微服的自动化运维体系协同使用。
+
+      **官方网站：** https://github.com/crazy-max/diun
+      **仓库地址：** https://github.com/lazycatapps/diun.git
+
+      **⚠️ 前置要求：** 请先在宿主机安装并运行 dockge，并确保其暴露的 `docker.sock` 可供应用挂载使用。
+
+      ## 使用说明
+
+      1. 启动后将加载宿主机 `/data/appvar/cloud.lazycat.app.liu.diun/config/config.yaml`（容器内挂载为 `/config/config.yaml`），默认按分钟级调度扫描镜像更新。
+      2. 若需访问私有镜像仓库，请在 `/data/appvar/cloud.lazycat.app.liu.diun/config/.docker/config.json` 中添加凭据，格式与示例保持一致。
+      3. 被 diun 监控的镜像需添加 `diun.enable=true` 标签，才能被调度器识别。
+      4. 修改完成后重启应用即可生效，更多 Provider 及通知配置请详阅官方文档 https://crazymax.dev/diun/。
+
+      ## 主要特性
+
+      - ⏱️ Cron 风格调度搭配抖动（jitter），降低大规模同时拉取的压力
+      - 🔎 多 Provider 支持，涵盖 Docker、文件、Kubernetes 以及 Swarm 等场景
+      - 📬 可自定义模板的脚本通知，结合 GOMPLATE 变量输出镜像变更详情
+      - 📄 本地 SQLite 数据库存储历史记录，便于审计与回溯
+      - 🔐 挂载主机凭证文件并自动符号链接，统一管理私有仓库认证
+
+      ## 注意事项
+
+      - 默认配置需配合 Docker Socket 挂载使用，请确保宿主机具备镜像拉取权限。
+      - 若需启用更多通知方式，建议在脚本中实现必要的认证逻辑。
+      - 应用无图形界面，全部功能通过配置与日志完成。
+
+  en:
+    name: diun
+    description: |
+      ## Overview
+
+      diun (Docker Image Update Notifier) monitors container image updates on a cron schedule and delivers templated notifications. Powered by https://crazymax.dev/diun/, it supports multiple providers such as Docker, Swarm, and file backends, making it a great fit for Lazycat Cloud automation workflows.
+
+      **Official Website:** https://github.com/crazy-max/diun
+      **Repository:** https://github.com/lazycatapps/diun.git
+
+      **⚠️ Prerequisite:** Install and run dockge on the host so that its exposed `docker.sock` can be mounted by this app.
+
+      ## Usage
+
+      1. On startup the app reads `/data/appvar/cloud.lazycat.app.liu.diun/config/config.yaml` (mounted inside the container as `/config/config.yaml`) and schedules scans at a one-minute cadence.
+      2. Store private registry credentials in `/data/appvar/cloud.lazycat.app.liu.diun/config/.docker/config.json`, following the existing JSON structure.
+      3. Tag images that should be monitored with the label `diun.enable=true`; diun only watches resources that expose this flag.
+      4. Restart the service after changes and consult https://crazymax.dev/diun/ for advanced provider and notifier options.
+
+      ## Key Features
+
+      - ⏱️ Cron-style scheduling with jitter to avoid thundering herds during large rollouts
+      - 🔎 Multi-provider support spanning Docker, file targets, Kubernetes, and Swarm
+      - 📬 Go template–powered notifications that expose image metadata to custom scripts
+      - 📄 Local SQLite history to track past scans and assist in incident reviews
+      - 🔐 Centralized credential management handled through bind-mounted config and symlinks
+
+      ## Notes
+
+      - The default setup expects Docker socket access; ensure the host can pull target images.
+      - Add authentication logic to the notification script when integrating with external services.
+      - There is no graphical user interface; configuration and monitoring are file/log driven.
+
+# 软件本身的 license
+license: https://github.com/crazy-max/diun/blob/master/LICENSE
+
+# 软件的主页,会在商店等地方体现
+homepage: https://github.com/crazy-max/diun
+
+# lpk 的作者,会在商店等地方体现
+author: liu
+
+# application 作为一个特殊的 container 运行，对应的 service 名称为固定的`app`， 其他 service 可以通过此名称与 app 进行通讯
+application:
+  #是否存在后台任务， 若存在则系统不会对此 app 进行主动休眠等操作
+  background_task: true
+
+  # 期望的 app 域名，如果系统中已经有对应域名则会提示用户选择其他域名。 最终 app 分配到的域名以/lzcapp/run/app.subdomain 为准
+  subdomain: diun
+
+  # diun 运行于后台，无需提供 Web 访问路由。
+  routes:
+    - /=file:///lzcapp/pkg/content/
+
+  # 是否启用多实例
+  multi_instance: false
+
+services:
+  diun:
+    # lzc-cli appstore copy-image crazymax/diun:latest
+    image: registry.lazycat.cloud/liu/crazymax/diun:539beb90f4d1e17b
+    setup_script: |
+      #!/bin/sh
+      set -eu
+
+      CONFIG_DIR="/config"
+      DEFAULT_DIR="/lzcapp/pkg/content/config"
+      VERSION_FILE="${CONFIG_DIR}/.diun_version"
+      CURRENT_VERSION="v4.30.0"
+      BACKUP_DIR="${CONFIG_DIR}/backups"
+
+      INSTALLED_VERSION=""
+      if [ -f "${VERSION_FILE}" ]; then
+        INSTALLED_VERSION=$(cat "${VERSION_FILE}")
+        echo "Detected installed version: ${INSTALLED_VERSION}"
+      fi
+
+      if [ -n "${INSTALLED_VERSION}" ] && [ "${INSTALLED_VERSION}" != "${CURRENT_VERSION}" ]; then
+        TARGET_BACKUP="${BACKUP_DIR}/v${INSTALLED_VERSION}"
+        mkdir -p "${TARGET_BACKUP}"
+        if [ -f "${CONFIG_DIR}/config.yaml" ]; then
+          cp -f "${CONFIG_DIR}/config.yaml" "${TARGET_BACKUP}/config.yaml"
+        fi
+        if [ -d "${CONFIG_DIR}/scripts" ]; then
+          mkdir -p "${TARGET_BACKUP}/scripts"
+          cp -r "${CONFIG_DIR}/scripts/." "${TARGET_BACKUP}/scripts/"
+        fi
+        if [ -d "${CONFIG_DIR}/.docker" ]; then
+          mkdir -p "${TARGET_BACKUP}/.docker"
+          cp -r "${CONFIG_DIR}/.docker/." "${TARGET_BACKUP}/.docker/"
+        fi
+        echo "Configuration backup stored in ${TARGET_BACKUP}"
+      fi
+
+      mkdir -p "${CONFIG_DIR}/scripts"
+      mkdir -p "${CONFIG_DIR}/.docker"
+
+      if [ ! -f "${CONFIG_DIR}/config.yaml" ] && [ -f "${DEFAULT_DIR}/config.yaml" ]; then
+        cp -f "${DEFAULT_DIR}/config.yaml" "${CONFIG_DIR}/config.yaml"
+        echo "Initialized config.yaml from defaults"
+      fi
+
+      if [ -f "${DEFAULT_DIR}/scripts/diun-notify.sh" ] && [ ! -f "${CONFIG_DIR}/scripts/diun-notify.sh" ]; then
+        cp -f "${DEFAULT_DIR}/scripts/diun-notify.sh" "${CONFIG_DIR}/scripts/diun-notify.sh"
+        chmod +x "${CONFIG_DIR}/scripts/diun-notify.sh"
+        echo "Installed notification script"
+      fi
+
+      if [ -f "${DEFAULT_DIR}/.docker/config.json" ] && [ ! -f "${CONFIG_DIR}/.docker/config.json" ]; then
+        cp -f "${DEFAULT_DIR}/.docker/config.json" "${CONFIG_DIR}/.docker/config.json"
+        chmod 600 "${CONFIG_DIR}/.docker/config.json"
+        echo "Provisioned Docker registry credentials"
+      fi
+
+      if [ -f "${CONFIG_DIR}/.docker/config.json" ]; then
+        mkdir -p /root/.docker
+        rm -f /root/.docker/config.json
+        ln -s "${CONFIG_DIR}/.docker/config.json" /root/.docker/config.json
+        echo "Linked Docker auth config into runtime directory"
+      fi
+
+      echo "${CURRENT_VERSION}" > "${VERSION_FILE}"
+      exec diun serve
+    environment:
+      - TZ=Asia/Shanghai
+      - LOG_LEVEL=debug
+      - LOG_JSON=false
+      - CONFIG=/config/config.yaml
+    binds:
+      - /lzcapp/var/data:/data
+      - /lzcapp/var/config:/config

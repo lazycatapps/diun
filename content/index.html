@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>diun - Docker Image Update Notifier</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary-color: #0055ff;
+            --secondary-color: #00c6ff;
+            --accent-color: #20c997;
+            --warning-color: #ffb347;
+            --danger-color: #ff6b6b;
+            --dark-color: #1f2d3d;
+            --light-bg: #f4f6fb;
+            --card-bg: #ffffff;
+            --border-color: #d8dee9;
+            --code-bg: #f1f3f8;
+            --shadow: 0 6px 20px rgba(31, 45, 61, 0.12);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            line-height: 1.7;
+            color: #2e3440;
+            background-color: var(--light-bg);
+        }
+
+        .container {
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        header {
+            position: relative;
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+            color: #ffffff;
+            padding: 60px 24px;
+            text-align: center;
+            box-shadow: var(--shadow);
+            margin-bottom: 36px;
+        }
+
+        header h1 {
+            font-size: 2.8rem;
+            margin-bottom: 12px;
+            letter-spacing: 0.02em;
+        }
+
+        header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .lang-switch {
+            position: absolute;
+            top: 24px;
+            right: 24px;
+            background: rgba(255, 255, 255, 0.18);
+            border: 2px solid #ffffff;
+            color: #ffffff;
+            padding: 8px 18px;
+            border-radius: 24px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(4px);
+        }
+
+        .lang-switch:hover {
+            background: #ffffff;
+            color: var(--primary-color);
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 32px;
+            margin-bottom: 28px;
+            box-shadow: var(--shadow);
+        }
+
+        .card h2 {
+            color: var(--dark-color);
+            margin-bottom: 18px;
+            font-size: 1.9rem;
+            border-bottom: 3px solid var(--primary-color);
+            padding-bottom: 10px;
+        }
+
+        .card h3 {
+            color: var(--primary-color);
+            margin: 24px 0 12px;
+            font-size: 1.3rem;
+        }
+
+        .card p,
+        .card li {
+            color: #4c566a;
+            margin-bottom: 10px;
+        }
+
+        .alert {
+            padding: 16px 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            border-left: 4px solid;
+        }
+
+        .alert-warning {
+            background-color: rgba(255, 179, 71, 0.18);
+            border-color: var(--warning-color);
+            color: #8c5815;
+        }
+
+        .alert-info {
+            background-color: rgba(0, 198, 255, 0.1);
+            border-color: var(--secondary-color);
+            color: #05668d;
+        }
+
+        code {
+            background-color: var(--code-bg);
+            padding: 3px 6px;
+            border-radius: 4px;
+            font-family: "JetBrains Mono", "Fira Code", monospace;
+            font-size: 0.96em;
+            color: #d65282;
+        }
+
+        pre {
+            background-color: var(--code-bg);
+            border-radius: 10px;
+            padding: 18px;
+            overflow-x: auto;
+            margin: 18px 0;
+            border-left: 4px solid var(--primary-color);
+        }
+
+        pre code {
+            background: none;
+            color: #2e3440;
+            padding: 0;
+        }
+
+        ul,
+        ol {
+            margin-left: 22px;
+            margin-bottom: 16px;
+        }
+
+        .feature-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 18px;
+            margin-top: 18px;
+        }
+
+        .feature-card {
+            padding: 18px;
+            border-radius: 10px;
+            background: rgba(0, 85, 255, 0.07);
+            border: 1px solid rgba(0, 85, 255, 0.2);
+        }
+
+        .steps {
+            counter-reset: step-counter;
+            list-style: none;
+            margin-left: 0;
+        }
+
+        .steps li {
+            counter-increment: step-counter;
+            margin-bottom: 26px;
+            padding-left: 54px;
+            position: relative;
+        }
+
+        .steps li::before {
+            content: counter(step-counter);
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--primary-color);
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+        }
+
+        footer {
+            text-align: center;
+            color: #75808f;
+            padding: 32px 20px;
+            background: var(--card-bg);
+            box-shadow: var(--shadow);
+            margin-top: 48px;
+        }
+
+        footer a {
+            color: var(--primary-color);
+            text-decoration: none;
+        }
+
+        footer a:hover {
+            text-decoration: underline;
+        }
+
+        .lang-content {
+            display: none;
+        }
+
+        .lang-content.active {
+            display: block;
+        }
+
+        @media (max-width: 768px) {
+            header h1 {
+                font-size: 2.2rem;
+            }
+
+            .lang-switch {
+                position: static;
+                margin: 16px auto 0;
+                display: inline-block;
+            }
+
+            .card {
+                padding: 24px;
+            }
+
+            .steps li {
+                padding-left: 46px;
+            }
+
+            .steps li::before {
+                width: 32px;
+                height: 32px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <button class="lang-switch" onclick="toggleLanguage()">
+            <span id="lang-btn-text">English</span>
+        </button>
+        <div class="container">
+            <h1>diun - Docker Image Update Notifier</h1>
+            <p id="header-subtitle">容器镜像更新监控与通知服务</p>
+        </div>
+    </header>
+
+    <div class="container">
+        <!-- Chinese Content -->
+        <div id="content-zh" class="lang-content active">
+            <div class="card">
+                <h2>欢迎使用 diun</h2>
+                <p>diun（Docker Image Update Notifier）是一款轻量级镜像更新观测工具，可在 Cron 调度下轮询 Docker Registry、文件、Swarm 等多种 Provider，并基于 Go Template 生成丰富的通知内容，帮助您第一时间掌握镜像更新状态。</p>
+                <div class="alert alert-warning">
+                    <strong>依赖提醒：</strong>应用运行前请确保宿主机已安装并运行 <code>dockge</code>，以便 diun 接入容器运行时。
+                </div>
+                <div class="alert alert-info">
+                    <strong>官方文档：</strong>完整配置与高级玩法请参阅 <a href="https://crazymax.dev/diun/" target="_blank" rel="noopener">https://crazymax.dev/diun/</a>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>核心特性</h2>
+                <div class="feature-grid">
+                    <div class="feature-card">
+                        <h3>模板化通知</h3>
+                        <p>通过脚本 + Go Template 输出镜像标签、摘要、构建时间等信息，自定义推送格式。</p>
+                    </div>
+                    <div class="feature-card">
+                        <h3>历史追溯</h3>
+                        <p>默认使用 SQLite 保存扫描记录，便于审计与问题定位。</p>
+                    </div>
+                    <div class="feature-card">
+                        <h3>懒猫原生整合</h3>
+                        <p>配置、凭证、日志均挂载于懒猫目录，结合 dockge 实现无缝部署。</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>快速上手</h2>
+                <ol class="steps">
+                    <li>
+                        <strong>准备运行环境</strong>
+                        <p>确认宿主机已安装并运行 dockge，未满足该前置条件，diun 将无法检索 Docker 容器列表。</p>
+                    </li>
+                    <li>
+                        <strong>调整基础配置</strong>
+                        <p>应用首次启动会加载 <code>/data/appvar/cloud.lazycat.app.liu.diun/config/config.yaml</code>。演示配置设置为每分钟扫描一次，实际环境建议改为 1-6 小时执行一次。</p>
+                    </li>
+                    <li>
+                        <strong>完善仓库凭据</strong>
+                        <p>访问私有镜像时，请编辑 <code>/data/appvar/cloud.lazycat.app.liu.diun/config/.docker/config.json</code>，保持 JSON 结构，并确保权限设置为 600。</p>
+                    </li>
+                    <li>
+                        <strong>添加监控目标</strong>
+                        <p>被监控的容器或镜像必须携带 <code>diun.enable=true</code> 标签，然后重启应用等待下一轮扫描。</p>
+                    </li>
+                </ol>
+                <div class="alert alert-warning">
+                    <strong>提示：</strong>配置变更后请重启服务；若需要更多 Provider、通知或存储方案，请继续查阅官方文档对应章节。运行时日志可通过懒猫平台的“懒猫开发者工具”应用实时查看。
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>通知脚本与日志</h2>
+                <p>示例包中在镜像变更时调用 <code>/config/scripts/diun-notify.sh</code>，默认将通知写入 <code>/data/appvar/cloud.lazycat.app.liu.diun/data/diun-notify.log</code>，日志样例如下：</p>
+<pre><code>---
+timestamp: 2025-10-19T07:20:29Z
+status: update
+image: &lt;registry.x.heiyu.space/alpine:latest&gt;
+provider: docker
+digest: sha256:85f2b723e106c34644cd5851d7e81ee87da98ac54672b29947c052a45d31dc2f
+platform: linux/amd64
+hostname: 3914b54082d6
+</code></pre>
+                <p>diun 官方支持包括 <strong>Script、Webhook、Slack、Telegram、Discord、Teams、Mail、Matrix、MQTT、ntfy、Pushover、Rocket.Chat、Signal REST、Gotify、AMQP、Apprise、Elasticsearch</strong> 等多种通知方式，完整清单请在官方站点 <a href="https://crazymax.dev/diun/" target="_blank" rel="noopener">https://crazymax.dev/diun/</a> 的 <strong>Notifications</strong> 部分查阅，脚本模式详见：</p>
+                <ul>
+                    <li><a href="https://crazymax.dev/diun/notif/script/" target="_blank" rel="noopener">https://crazymax.dev/diun/notif/script/</a></li>
+                </ul>
+                <p>应用运行日志、扫描记录与通知脚本输出都位于 <code>/data/appvar/cloud.lazycat.app.liu.diun/data</code> 与 <code>/data/appvar/cloud.lazycat.app.liu.diun/config</code>，也可以通过懒猫开发者工具在线查看。</p>
+            </div>
+
+            <div class="card">
+                <h2>本地测试示例</h2>
+                <p>您可以利用懒猫微服提供的 Docker CLI 创建测试容器，验证 diun 的观测链路：</p>
+<pre><code>docker run -it \
+  --label diun.enable=true \
+  {your-registry.example.com/lazycatapps/alpine:latest} \
+  sleep infinity
+</code></pre>
+                <p>启动容器后，更新该容器依赖的镜像，等待 Cron 下次触发后即可在日志中查看通知脚本输出。</p>
+            </div>
+        </div>
+
+        <!-- English Content -->
+        <div id="content-en" class="lang-content">
+            <div class="card">
+                <h2>Welcome to diun</h2>
+                <p>diun (Docker Image Update Notifier) is a lightweight observability service that polls Docker registries, files, Swarm, and other providers on a cron schedule. It renders rich notifications with Go templates so you can track image updates as soon as they happen.</p>
+                <div class="alert alert-warning">
+                    <strong>Dependency Notice:</strong> Ensure <code>dockge</code> is installed and running on the host so diun can access the Docker runtime.
+                </div>
+                <div class="alert alert-info">
+                    <strong>Official Documentation:</strong> Find the full reference at <a href="https://crazymax.dev/diun/" target="_blank" rel="noopener">https://crazymax.dev/diun/</a>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Highlights</h2>
+                <div class="feature-grid">
+                    <div class="feature-card">
+                        <h3>Templated Alerts</h3>
+                        <p>Expose tag, digest, build timestamp, and more via Go templates to craft tailored notifications.</p>
+                    </div>
+                    <div class="feature-card">
+                        <h3>Audit-friendly</h3>
+                        <p>SQLite-backed history keeps past scans available for compliance and incident reviews.</p>
+                    </div>
+                    <div class="feature-card">
+                        <h3>Lazycat-native</h3>
+                        <p>Configuration, credentials, and logs bind-mount to Lazycat directories and integrate with dockge.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Getting Started</h2>
+                <ol class="steps">
+                    <li>
+                        <strong>Prepare the environment</strong>
+                        <p>Verify dockge is installed and running; otherwise diun cannot enumerate Docker resources from the host.</p>
+                    </li>
+                    <li>
+                        <strong>Review the base config</strong>
+                        <p>The app loads <code>/data/appvar/cloud.lazycat.app.liu.diun/config/config.yaml</code> on first launch. The demo configuration polls every minute to showcase updates quickly, but production deployments should increase the interval to 1–6 hours.</p>
+                    </li>
+                    <li>
+                        <strong>Add registry credentials</strong>
+                        <p>Edit <code>/data/appvar/cloud.lazycat.app.liu.diun/config/.docker/config.json</code> when pulling from private registries. Keep the JSON layout intact and enforce 600 permissions.</p>
+                    </li>
+                    <li>
+                        <strong>Label monitored images</strong>
+                        <p>Only resources labeled with <code>diun.enable=true</code> are watched. Apply the label and restart the service to trigger the next scan.</p>
+                    </li>
+                </ol>
+                <div class="alert alert-warning">
+                    <strong>Tip:</strong> Restart diun after updating the configuration. Consult the official guide for advanced providers, notifiers, and storage backends. Runtime logs are available through the “Lazycat Developer Tools” app.
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Notification Script & Logs</h2>
+                <p>The bundled demo calls <code>/config/scripts/diun-notify.sh</code> on each image change and appends the payload to <code>/data/appvar/cloud.lazycat.app.liu.diun/data/diun-notify.log</code>. Sample output:</p>
+<pre><code>---
+timestamp: 2025-10-19T07:20:29Z
+status: update
+image: &lt;registry.x.heiyu.space/alpine:latest&gt;
+provider: docker
+digest: sha256:85f2b723e106c34644cd5851d7e81ee87da98ac54672b29947c052a45d31dc2f
+platform: linux/amd64
+hostname: 3914b54082d6
+</code></pre>
+                <p>Official notifiers include <strong>Script, Webhook, Slack, Telegram, Discord, Microsoft Teams, Mail, Matrix, MQTT, ntfy, Pushover, Rocket.Chat, Signal REST, Gotify, AMQP, Apprise, Elasticsearch</strong>, and more. Refer to the <strong>Notifications</strong> section on the main site <a href="https://crazymax.dev/diun/" target="_blank" rel="noopener">https://crazymax.dev/diun/</a> for the full catalog; the script notifier guide remains available at:</p>
+                <ul>
+                    <li><a href="https://crazymax.dev/diun/notif/script/" target="_blank" rel="noopener">https://crazymax.dev/diun/notif/script/</a></li>
+                </ul>
+                <p>Logs and scan artifacts live under <code>/data/appvar/cloud.lazycat.app.liu.diun/data</code> and <code>/data/appvar/cloud.lazycat.app.liu.diun/config</code>; you can also inspect them via the Lazycat Developer Tools app.</p>
+            </div>
+
+            <div class="card">
+                <h2>Local Testing Example</h2>
+                <p>Create a sample container on Lazycat Microservice to make sure diun detects labeled workloads:</p>
+<pre><code>docker run -it \
+  --label diun.enable=true \
+  {your-registry.example.com/lazycatapps/alpine:latest} \
+  sleep infinity
+</code></pre>
+                <p>After starting the container, update the image it depends on. Once the cron scheduler runs again, the notification script output will appear in the logs.</p>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        Crafted for Lazycat Cloud · <a href="https://github.com/lazycatapps/diun.git" target="_blank" rel="noopener">GitHub Repository</a>
+    </footer>
+
+    <script>
+        const langMap = {
+            zh: {
+                subtitle: "容器镜像更新监控与通知服务",
+                button: "English"
+            },
+            en: {
+                subtitle: "Docker Image Update Observatory",
+                button: "中文"
+            }
+        };
+
+        function toggleLanguage() {
+            const zhContent = document.getElementById("content-zh");
+            const enContent = document.getElementById("content-en");
+            const headerSubtitle = document.getElementById("header-subtitle");
+            const langBtnText = document.getElementById("lang-btn-text");
+
+            if (zhContent.classList.contains("active")) {
+                zhContent.classList.remove("active");
+                enContent.classList.add("active");
+                headerSubtitle.textContent = langMap.en.subtitle;
+                langBtnText.textContent = langMap.en.button;
+            } else {
+                enContent.classList.remove("active");
+                zhContent.classList.add("active");
+                headerSubtitle.textContent = langMap.zh.subtitle;
+                langBtnText.textContent = langMap.zh.button;
+            }
+        }
+    </script>
+</body>
+</html>

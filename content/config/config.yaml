@@ -1,0 +1,17 @@
+# Source: https://crazymax.dev/diun/install/docker/ (retrieved 2025-10-19)
+watch:
+  workers: 20
+  schedule: "* * * * *"
+  jitter: "30s"
+
+providers:
+  docker:
+    watchStopped: true
+    tlsVerify: false
+    # watchByDefault: false
+
+notif:
+  script:
+    cmd: /config/scripts/diun-notify.sh
+    args:
+      - /data/diun-notify.log
